@@ -1,19 +1,21 @@
 #include<SDL3/SDL.h>
+#include <SDL3/SDL_render.h>
+#include <SDL3/SDL_surface.h>
 #include<stdbool.h>
 #include<assert.h>
 #include<stdio.h>
 #include<stdlib.h>
 #include<time.h>
-#define WIDTH 500
-#define HEIGHT 500
+#define WIDTH 512
+#define HEIGHT 512
 #define UP {.x = 0, .y = -1}
 #define RIGHT {.x = 1, .y = 0}
 #define LEFT {.x = -1, .y = 0}
 #define DOWN  {.x = 0, .y = 1}
-#define LENGTH 32 
-typedef struct{       
-    int x,y;                                   
-}Vector2d;       
+#define LENGTH 32
+typedef struct{
+    int x,y;
+}Vector2d;
 typedef struct{
     Vector2d dir;
     Vector2d pos;
@@ -52,7 +54,7 @@ int main(){
         .dir = RIGHT
     };
     Box apple = {
-        .pos = { .x = (rand() % (HEIGHT / LENGTH)) * LENGTH, 
+        .pos = { .x = (rand() % (HEIGHT / LENGTH)) * LENGTH,
                  .y = (rand() % (HEIGHT / LENGTH)) * LENGTH,
         },
        .length = LENGTH,
@@ -82,9 +84,15 @@ int main(){
         return 1;
     }
     SDL_Log("rendering using %s", SDL_GetRendererName(ren));
-    SDL_SetRenderLogicalPresentation(ren, WIDTH,HEIGHT,
-            SDL_LOGICAL_PRESENTATION_LETTERBOX);
-    SDL_Surface* sapp = SDL_LoadPNG("assets/appele.png");
+    SDL_Surface* backgound = SDL_LoadPNG("assets/background.png");
+    if(!backgound){
+        SDL_LogError(SDL_LOG_PRIORITY_ERROR,"%s",SDL_GetError());
+        SDL_DestroyRenderer(ren);
+        SDL_DestroyWindow(win);
+        SDL_Quit();
+        return 1;
+    }
+    SDL_Surface* sapp = SDL_LoadPNG("assets/apple.png");
     if(!sapp){
         SDL_LogError(SDL_LOG_PRIORITY_ERROR,"%s",SDL_GetError());
         SDL_DestroyRenderer(ren);
@@ -120,11 +128,13 @@ int main(){
     SDL_Texture* tsh = SDL_CreateTextureFromSurface(ren,shs);
     SDL_Texture* tsb = SDL_CreateTextureFromSurface(ren,sbs);
     SDL_Texture* tst = SDL_CreateTextureFromSurface(ren,sts);
+    SDL_Texture* tbk= SDL_CreateTextureFromSurface(ren,backgound);
     SDL_DestroySurface(sapp);
     SDL_DestroySurface(shs);
     SDL_DestroySurface(sbs);
     SDL_DestroySurface(sts);
-    bool running = true; 
+    SDL_DestroySurface(backgound);
+    bool running = true;
     SDL_Event event;
     Uint64 lastTick = 0;
     Uint32 frames = 0;
@@ -137,11 +147,11 @@ int main(){
                 running = false;
             }
             if(event.type == SDL_EVENT_KEY_DOWN){
-                if(event.key.scancode == SDL_SCANCODE_W){ 
+                if(event.key.scancode == SDL_SCANCODE_W){
                     if(!is_Vector2d_equal(snake.snake[0].dir, (Vector2d)DOWN))
                         snake.snake[0].dir = (Vector2d)UP;
                 }
-                if(event.key.scancode == SDL_SCANCODE_D){ 
+                if(event.key.scancode == SDL_SCANCODE_D){
                     if(!is_Vector2d_equal(snake.snake[0].dir, (Vector2d)LEFT))
                         snake.snake[0].dir = (Vector2d)RIGHT;
                 }
@@ -163,8 +173,7 @@ int main(){
         }
         /* Drawing. */
         if(!pause){
-            SDL_SetRenderDrawColor(ren,255,255,255,255);/* Set the drawing color.*/
-            SDL_RenderClear(ren); /* clear the previous frame*/
+            SDL_RenderTexture(ren, tbk, NULL, NULL);
             if(has_been_eaten(snake.snake[0],&apple)){
                 change_position_apple(&apple);
                 add_box(&snake);
@@ -240,19 +249,19 @@ void change_position_apple(Box* a){
 void draw_snake(Snake s, SDL_Renderer* ren, SDL_Texture* h,SDL_Texture* b,SDL_Texture* t){
     for(size_t i = 0;i <= s.tail; i++){
         const SDL_FRect rect = {s.snake[i].pos.x, s.snake[i].pos.y,
-            s.snake[i].length,s.snake[i].length}; 
+            s.snake[i].length,s.snake[i].length};
         if(i == 0){
             if(is_Vector2d_equal(s.snake[i].dir,(Vector2d)UP)){
-                SDL_RenderTextureRotated(ren,h,NULL,&rect,90,NULL,SDL_FLIP_VERTICAL);
-            }
-            if(is_Vector2d_equal(s.snake[i].dir,(Vector2d)DOWN)){
                 SDL_RenderTextureRotated(ren,h,NULL,&rect,270,NULL,SDL_FLIP_VERTICAL);
             }
+            if(is_Vector2d_equal(s.snake[i].dir,(Vector2d)DOWN)){
+                SDL_RenderTextureRotated(ren,h,NULL,&rect,90,NULL,SDL_FLIP_VERTICAL);
+            }
             if(is_Vector2d_equal(s.snake[i].dir,(Vector2d)RIGHT)){
-                SDL_RenderTextureRotated(ren,h,NULL,&rect,180,NULL,SDL_FLIP_VERTICAL);
+                SDL_RenderTextureRotated(ren,h,NULL,&rect,0,NULL,SDL_FLIP_VERTICAL);
             }
             if(is_Vector2d_equal(s.snake[i].dir,(Vector2d)LEFT)){
-                SDL_RenderTextureRotated(ren,h,NULL,&rect,0,NULL,SDL_FLIP_VERTICAL);
+                SDL_RenderTextureRotated(ren,h,NULL,&rect,180,NULL,SDL_FLIP_VERTICAL);
             }
         }
         if(i > 0 && i < s.tail){
@@ -263,7 +272,7 @@ void draw_snake(Snake s, SDL_Renderer* ren, SDL_Texture* h,SDL_Texture* b,SDL_Te
                 SDL_RenderTextureRotated(ren,b,NULL,&rect,270,NULL,SDL_FLIP_VERTICAL);
             }
             if(is_Vector2d_equal(s.snake[i].dir,(Vector2d)RIGHT)){
-                SDL_RenderTextureRotated(ren,b,NULL,&rect,360,NULL,SDL_FLIP_VERTICAL);
+                SDL_RenderTextureRotated(ren,b,NULL,&rect,0,NULL,SDL_FLIP_VERTICAL);
             }
             if(is_Vector2d_equal(s.snake[i].dir,(Vector2d)LEFT)){
                 SDL_RenderTextureRotated(ren,b,NULL,&rect,180,NULL,SDL_FLIP_VERTICAL);
@@ -271,16 +280,16 @@ void draw_snake(Snake s, SDL_Renderer* ren, SDL_Texture* h,SDL_Texture* b,SDL_Te
         }
         if(i > 0 && i == s.tail){
             if(is_Vector2d_equal(s.snake[i].dir,(Vector2d)UP)){
-                SDL_RenderTextureRotated(ren,t,NULL,&rect,90,NULL,SDL_FLIP_VERTICAL);
-            }
-            if(is_Vector2d_equal(s.snake[i].dir,(Vector2d)DOWN)){
                 SDL_RenderTextureRotated(ren,t,NULL,&rect,270,NULL,SDL_FLIP_VERTICAL);
             }
+            if(is_Vector2d_equal(s.snake[i].dir,(Vector2d)DOWN)){
+                SDL_RenderTextureRotated(ren,t,NULL,&rect,90,NULL,SDL_FLIP_VERTICAL);
+            }
             if(is_Vector2d_equal(s.snake[i].dir,(Vector2d)LEFT)){
-                SDL_RenderTextureRotated(ren,t,NULL,&rect,0,NULL,SDL_FLIP_VERTICAL);
+                SDL_RenderTextureRotated(ren,t,NULL,&rect,180,NULL,SDL_FLIP_VERTICAL);
             }
             if(is_Vector2d_equal(s.snake[i].dir,(Vector2d)RIGHT)){
-                SDL_RenderTextureRotated(ren,t,NULL,&rect,180,NULL,SDL_FLIP_VERTICAL);
+                SDL_RenderTextureRotated(ren,t,NULL,&rect,0,NULL,SDL_FLIP_VERTICAL);
             }
         }
     }
@@ -290,7 +299,7 @@ void draw_snake(Snake s, SDL_Renderer* ren, SDL_Texture* h,SDL_Texture* b,SDL_Te
 void move_snake(Snake* s){
     for(size_t i = 0;i <= s->tail; i++){
         move_one_square(&(s->snake[i]));
-    } 
+    }
     for(size_t i = s->tail; i > 0; i--){
         s->snake[i].dir = s->snake[i-1].dir;
     }
@@ -326,4 +335,3 @@ bool is_collide_with_itself(Snake s){
     }
     return false;
 }
-    
